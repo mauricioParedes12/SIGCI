@@ -36,7 +36,7 @@ El sistema busca automatizar la gestión de productos, categorías, proveedores,
 
 ## Estado del proyecto
 
-En desarrollo — v0.1.0.
+En desarrollo — v0.2.0.
 
 ## Contexto académico
 
