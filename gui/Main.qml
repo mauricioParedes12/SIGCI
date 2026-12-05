@@ -42,7 +42,7 @@ ApplicationWindow {
             }
 
             Label {
-                text: "v0.1.0"
+                text: "v0.2.0"
                 Layout.rightMargin: 20
             }
         }

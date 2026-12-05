@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(SIGCI
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "Sistema de Gestion y Control de Inventarios"
     LANGUAGES CXX
 )
@@ -18,8 +18,36 @@ find_package(Qt6 REQUIRED COMPONENTS
 
 qt_standard_project_setup(REQUIRES 6.8)
 
+# =========================================
+# MODELO DEL DOMINIO
+# =========================================
+
+add_library(sigci_core STATIC
+    include/models/Producto.hpp
+    include/models/Categoria.hpp
+    include/models/Proveedor.hpp
+
+    src/models/Producto.cpp
+    src/models/Categoria.cpp
+    src/models/Proveedor.cpp
+)
+
+set_target_properties(sigci_core PROPERTIES
+    AUTOMOC OFF
+    AUTOUIC OFF
+)
+
+target_include_directories(sigci_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# =========================================
+# APLICACION PRINCIPAL
+# =========================================
+
 qt_add_executable(SIGCI
     src/main.cpp
+
     include/database/DatabaseManager.hpp
     src/database/DatabaseManager.cpp
 )
@@ -37,12 +65,37 @@ qt_add_qml_module(SIGCI
         gui/Main.qml
 )
 
-target_include_directories(SIGCI PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
 target_link_libraries(SIGCI PRIVATE
+    sigci_core
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::Sql
 )
+
+# =========================================
+# PRUEBAS UNITARIAS
+# =========================================
+
+include(CTest)
+
+if(BUILD_TESTING)
+
+    add_executable(test_modelos
+        tests/test_modelos.cpp
+    )
+
+    set_target_properties(test_modelos PROPERTIES
+        AUTOMOC OFF
+        AUTOUIC OFF
+    )
+
+    target_link_libraries(test_modelos PRIVATE
+        sigci_core
+    )
+
+    add_test(
+        NAME ModelosDominio
+        COMMAND test_modelos
+    )
+
+endif()
