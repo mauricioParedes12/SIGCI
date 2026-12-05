@@ -68,22 +68,116 @@ bool DatabaseManager::initialize() {
         return false;
     }
 
-    if (!query.exec(R"(
-        CREATE TABLE IF NOT EXISTS app_metadata (
-            clave TEXT PRIMARY KEY,
-            valor TEXT NOT NULL
-        )
-    )")) {
-        errorMessage = query.lastError().text();
+    if (!database.transaction()) {
+        errorMessage = database.lastError().text();
         return false;
     }
 
-    if (!query.exec(R"(
-        INSERT OR IGNORE INTO app_metadata
-        (clave, valor)
-        VALUES ('version', '0.1.0')
-    )")) {
-        errorMessage = query.lastError().text();
+    const char* statements[] = {
+
+        R"(
+            CREATE TABLE IF NOT EXISTS app_metadata (
+                clave TEXT PRIMARY KEY,
+                valor TEXT NOT NULL
+            )
+        )",
+
+        R"(
+            CREATE TABLE IF NOT EXISTS categorias (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL UNIQUE
+                    CHECK(length(trim(nombre)) > 0),
+                descripcion TEXT NOT NULL DEFAULT ''
+            )
+        )",
+
+        R"(
+            CREATE TABLE IF NOT EXISTS proveedores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL
+                    CHECK(length(trim(nombre)) > 0),
+                ruc TEXT NOT NULL UNIQUE
+                    CHECK(length(ruc) = 11
+                        AND ruc NOT GLOB '*[^0-9]*'),
+                telefono TEXT NOT NULL DEFAULT '',
+                correo TEXT NOT NULL DEFAULT '',
+                direccion TEXT NOT NULL DEFAULT ''
+            )
+        )",
+
+        R"(
+            CREATE TABLE IF NOT EXISTS productos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                codigo TEXT NOT NULL UNIQUE
+                    CHECK(length(trim(codigo)) > 0),
+
+                nombre TEXT NOT NULL
+                    CHECK(length(trim(nombre)) > 0),
+
+                descripcion TEXT NOT NULL DEFAULT '',
+
+                precio_centimos INTEGER NOT NULL
+                    CHECK(precio_centimos >= 0),
+
+                stock_actual INTEGER NOT NULL DEFAULT 0
+                    CHECK(stock_actual BETWEEN 0 AND 2147483647),
+
+                stock_minimo INTEGER NOT NULL DEFAULT 0
+                    CHECK(stock_minimo BETWEEN 0 AND 2147483647),
+
+                categoria_id INTEGER NOT NULL,
+                proveedor_id INTEGER NOT NULL,
+
+                activo INTEGER NOT NULL DEFAULT 1
+                    CHECK(activo IN (0, 1)),
+
+                FOREIGN KEY(categoria_id)
+                    REFERENCES categorias(id)
+                    ON DELETE RESTRICT,
+
+                FOREIGN KEY(proveedor_id)
+                    REFERENCES proveedores(id)
+                    ON DELETE RESTRICT
+            )
+        )",
+
+        R"(
+            CREATE INDEX IF NOT EXISTS
+            idx_productos_nombre
+            ON productos(nombre)
+        )",
+
+        R"(
+            INSERT OR IGNORE INTO app_metadata
+            (clave, valor)
+            VALUES ('schema_version', '2')
+        )",
+
+        R"(
+            INSERT INTO app_metadata (clave, valor)
+            VALUES ('version', '0.2.0')
+            ON CONFLICT(clave)
+            DO UPDATE SET valor = excluded.valor
+        )"
+    };
+
+    for (const char* statement : statements) {
+        if (!query.exec(QString::fromUtf8(statement))) {
+            errorMessage = query.lastError().text();
+
+            query.finish();
+            database.rollback();
+
+            return false;
+        }
+    }
+
+    query.finish();
+
+    if (!database.commit()) {
+        errorMessage = database.lastError().text();
+        database.rollback();
         return false;
     }
 
