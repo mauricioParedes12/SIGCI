@@ -7,6 +7,8 @@ public:
     explicit InventarioService(InventarioRepository& repository) : repo(repository) {}
     static qint64 convertirPrecio(const QString& texto);
     static QString mostrarPrecio(qint64 centimos);
+    QVariantList movimientos() const { return repo.movimientos(); }
+    void registrarMovimiento(int id, const QString& tipo, int cantidad, QString observacion);
     QVariantList productos() const { return repo.productos(); }
     QVariantList categorias() const { return repo.categorias(); }
     QVariantList proveedores() const { return repo.proveedores(); }

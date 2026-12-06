@@ -11,15 +11,21 @@ void InventarioController::setMensaje(const QString& texto) {
 void InventarioController::cargar() {
     auto filas = service.productos();
     auto cats = service.categorias(); auto provs = service.proveedores();
+    auto historial = service.movimientos();
+    QVariantList productosActivos;
     qint64 activos = 0, criticos = 0, unidades = 0;
     for (const auto& v : filas) {
         const auto p = v.toMap();
         if (!p.value("activo").toBool()) continue;
+        auto opcion = p;
+        opcion.insert("etiqueta",p.value("codigo").toString() + QStringLiteral(" · ") + p.value("nombre").toString());
+        productosActivos.append(opcion);
         ++activos;
         const int stock = p.value("stock_actual").toInt();
         unidades += stock;
         if (stock <= p.value("stock_minimo").toInt()) ++criticos;
     }
+    listaMovimientos = std::move(historial); listaActivos = std::move(productosActivos);
     listaCategorias = std::move(cats); listaProveedores = std::move(provs);
     datosResumen = {{"activos",activos},{"criticos",criticos},{"unidades",unidades},{"proveedores",qint64(listaProveedores.size())}};
     modelo.actualizar(std::move(filas)); emit datosChanged();
@@ -54,4 +60,8 @@ bool InventarioController::guardarCategoria(int id, const QString& nombre, const
 bool InventarioController::guardarProveedor(int id, const QString& nombre, const QString& ruc,
     const QString& telefono, const QString& correo, const QString& direccion) {
     return operar([&]{service.guardarProveedor(id,nombre,ruc,telefono,correo,direccion);});
+}
+
+bool InventarioController::registrarMovimiento(int id, const QString& tipo, int cantidad, const QString& observacion) {
+    return operar([&]{service.registrarMovimiento(id,tipo,cantidad,observacion);});
 }

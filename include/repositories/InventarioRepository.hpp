@@ -5,11 +5,15 @@
 #include <QString>
 #include <QtGlobal>
 
+class MovimientoInventario;
+
 class InventarioRepository {
     QSqlDatabase db;
 public:
     explicit InventarioRepository(QSqlDatabase database);
     QVariantList productos() const;
+    QVariantList movimientos() const;
+    void registrarMovimiento(int id, const MovimientoInventario& movimiento, const QString& observacion);
     QVariantList categorias() const;
     QVariantList proveedores() const;
     void guardarProducto(int id, const QString& codigo, const QString& nombre,
