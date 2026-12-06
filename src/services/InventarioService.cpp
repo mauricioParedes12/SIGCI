@@ -1,5 +1,7 @@
 #include "services/InventarioService.hpp"
 #include "models/Producto.hpp"
+#include "models/MovimientoInventario.hpp"
+#include <memory>
 #include "models/Categoria.hpp"
 #include "models/Proveedor.hpp"
 #include <QRegularExpression>
@@ -48,4 +50,17 @@ void InventarioService::guardarProveedor(int id, QString nombre, QString ruc, QS
     telefono = noNulo(telefono.trimmed()); correo = noNulo(correo.trimmed()); direccion = noNulo(direccion.trimmed());
     const Proveedor p(id,nombre.toStdString(),ruc.toStdString(),telefono.toStdString(),correo.toStdString(),direccion.toStdString());
     repo.guardarProveedor(p.getId(),nombre,ruc,telefono,correo,direccion);
+}
+
+void InventarioService::registrarMovimiento(int id, const QString& tipo, int cantidad, QString observacion) {
+    if (id <= 0) throw std::invalid_argument("Seleccione un producto.");
+    observacion = noNulo(observacion.trimmed());
+    std::unique_ptr<MovimientoInventario> movimiento;
+    if (tipo == "ENTRADA") movimiento = std::make_unique<Entrada>(cantidad);
+    else if (tipo == "SALIDA") movimiento = std::make_unique<Salida>(cantidad);
+    else if (tipo == "AJUSTE") {
+        if (observacion.isEmpty()) throw std::invalid_argument("Justifique el ajuste de stock.");
+        movimiento = std::make_unique<Ajuste>(cantidad);
+    } else throw std::invalid_argument("Tipo de movimiento invalido.");
+    repo.registrarMovimiento(id,*movimiento,observacion);
 }
