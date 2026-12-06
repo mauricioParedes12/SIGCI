@@ -11,11 +11,13 @@ class InventarioController : public QObject {
     Q_PROPERTY(QAbstractItemModel* productos READ productos CONSTANT)
     Q_PROPERTY(QVariantList categorias READ categorias NOTIFY datosChanged)
     Q_PROPERTY(QVariantList proveedores READ proveedores NOTIFY datosChanged)
+    Q_PROPERTY(QVariantList movimientos READ movimientos NOTIFY datosChanged)
+    Q_PROPERTY(QVariantList productosActivos READ productosActivos NOTIFY datosChanged)
     Q_PROPERTY(QVariantMap resumen READ resumen NOTIFY datosChanged)
     Q_PROPERTY(QString mensaje READ mensaje NOTIFY mensajeChanged)
     InventarioService& service;
     ProductoTableModel modelo;
-    QVariantList listaCategorias, listaProveedores;
+    QVariantList listaCategorias, listaProveedores, listaMovimientos, listaActivos;
     QVariantMap datosResumen;
     QString textoMensaje;
     void cargar();
@@ -26,6 +28,9 @@ public:
     QAbstractItemModel* productos() { return &modelo; }
     QVariantList categorias() const { return listaCategorias; }
     QVariantList proveedores() const { return listaProveedores; }
+    QVariantList movimientos() const { return listaMovimientos; }
+    QVariantList productosActivos() const { return listaActivos; }
+    Q_INVOKABLE bool registrarMovimiento(int id, const QString& tipo, int cantidad, const QString& observacion);
     QVariantMap resumen() const { return datosResumen; }
     QString mensaje() const { return textoMensaje; }
     Q_INVOKABLE bool recargar();

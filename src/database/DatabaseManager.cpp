@@ -61,6 +61,11 @@ bool DatabaseManager::connect() {
 }
 
 bool DatabaseManager::initialize() {
+    return inicializarEsquema(database, errorMessage);
+}
+
+bool DatabaseManager::inicializarEsquema(QSqlDatabase database, QString& errorMessage) {
+    errorMessage.clear();
     QSqlQuery query(database);
 
     if (!query.exec("PRAGMA foreign_keys = ON")) {
@@ -68,6 +73,7 @@ bool DatabaseManager::initialize() {
         return false;
     }
 
+    query.finish();
     if (!database.transaction()) {
         errorMessage = database.lastError().text();
         return false;
@@ -149,14 +155,44 @@ bool DatabaseManager::initialize() {
         )",
 
         R"(
-            INSERT OR IGNORE INTO app_metadata
-            (clave, valor)
-            VALUES ('schema_version', '2')
+            CREATE TABLE IF NOT EXISTS movimientos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                producto_id INTEGER NOT NULL REFERENCES productos(id) ON DELETE RESTRICT,
+                tipo TEXT NOT NULL CHECK(tipo IN ('ENTRADA','SALIDA','AJUSTE')),
+                cantidad INTEGER NOT NULL CHECK(cantidad BETWEEN 0 AND 2147483647),
+                stock_anterior INTEGER NOT NULL CHECK(stock_anterior BETWEEN 0 AND 2147483647),
+                stock_final INTEGER NOT NULL CHECK(stock_final BETWEEN 0 AND 2147483647),
+                fecha TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                observacion TEXT NOT NULL DEFAULT '',
+                CHECK((tipo='ENTRADA' AND cantidad>0 AND stock_final=stock_anterior+cantidad)
+                    OR (tipo='SALIDA' AND cantidad>0 AND stock_final=stock_anterior-cantidad)
+                    OR (tipo='AJUSTE' AND cantidad=stock_final AND stock_final<>stock_anterior
+                        AND length(trim(observacion))>0))
+            )
+        )",
+
+        R"(
+            CREATE INDEX IF NOT EXISTS idx_movimientos_producto
+            ON movimientos(producto_id,id)
+        )",
+
+        R"(
+            INSERT INTO movimientos(producto_id,tipo,cantidad,stock_anterior,stock_final,observacion)
+            SELECT p.id,'AJUSTE',p.stock_actual,0,p.stock_actual,'Saldo inicial de migracion'
+            FROM productos p WHERE p.stock_actual>0
+                AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.producto_id=p.id)
+                AND NOT EXISTS (SELECT 1 FROM app_metadata WHERE clave='schema_version' AND valor='3')
         )",
 
         R"(
             INSERT INTO app_metadata (clave, valor)
-            VALUES ('version', '0.3.0')
+            VALUES ('schema_version', '3')
+            ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor
+        )",
+
+        R"(
+            INSERT INTO app_metadata (clave, valor)
+            VALUES ('version', '0.4.0')
             ON CONFLICT(clave)
             DO UPDATE SET valor = excluded.valor
         )"

@@ -1,13 +1,14 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
 
 ApplicationWindow {
     id: root
     required property var inventory
     width: 1280; height: 800
-    minimumWidth: 900; minimumHeight: 600
+    minimumWidth: 1000; minimumHeight: 680
     visible: true
     title: "SIGCI · Gestión de inventarios"
     Material.theme: Material.Dark
@@ -47,6 +48,19 @@ ApplicationWindow {
         ccorreo.text = registro && esProveedor ? registro.correo : ""
         cdireccion.text = registro && esProveedor ? registro.direccion : ""
         catalogoDialog.open()
+    }
+    function abrirMovimiento(p) {
+        inventory.limpiarMensaje()
+        if (!inventory.productosActivos.length) {
+            sinActivos.open(); return
+        }
+        root.pagina = 4
+        mproducto.currentIndex = p ? mproducto.indexOfValue(p.id) : 0
+        if (mproducto.currentIndex < 0) mproducto.currentIndex = 0
+        mtipo.currentIndex = 0
+        mcantidad.text = "1"
+        mobservacion.text = ""
+        movimientoDialog.open()
     }
     component Titulo: Label { font.pixelSize: 28; font.bold: true; color: "#eef4ff" }
     component Subtitulo: Label { color: root.suave; font.pixelSize: 13; wrapMode: Text.WordWrap }
@@ -112,18 +126,26 @@ ApplicationWindow {
                 Subtitulo { text: "CONTROL DE INVENTARIO"; font.pixelSize: 10 }
                 Item { Layout.preferredHeight: 18 }
                 Repeater {
-                    model: ["Resumen", "Productos", "Categorías", "Proveedores"]
-                    delegate: Button {
+                    model: ["Resumen", "Productos", "Categorías", "Proveedores", "Movimientos"]
+                    delegate: Basic.Button {
+                        id: navButton
                         required property int index
                         required property string modelData
-                        text: modelData; Layout.fillWidth: true
+                        text: modelData; Layout.fillWidth: true; implicitHeight: 44
+                        contentItem: Label {
+                            text: navButton.text; color: "#e5edfa"; verticalAlignment: Text.AlignVCenter
+                            leftPadding: 12; font.pixelSize: 14
+                        }
+                        background: Rectangle {
+                            radius: 7; color: root.pagina === navButton.index ? "#2563eb" : navButton.hovered ? "#253449" : "#172335"
+                        }
                         highlighted: root.pagina === index
                         onClicked: { root.pagina = index; root.inventory.limpiarMensaje(); root.limpiarSeleccion() }
                     }
                 }
                 Item { Layout.fillHeight: true }
                 Subtitulo { text: "SQLite · Almacenamiento local"; Layout.fillWidth: true }
-                Subtitulo { text: "v0.3.0 · Tecnología de Objetos"; Layout.fillWidth: true }
+                Subtitulo { text: "v0.4.0 · Tecnología de Objetos"; Layout.fillWidth: true }
             }
         }
         ColumnLayout {
@@ -147,8 +169,11 @@ ApplicationWindow {
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 16
                             Label { text: "Comienza por tu catálogo"; font.pixelSize: 19; font.bold: true }
-                            Subtitulo { text: "Registra categorías y proveedores antes de crear productos. Los movimientos de stock llegarán en la versión 0.4.0."; Layout.fillWidth: true }
-                            Button { text: "Ir a productos"; highlighted: true; onClicked: root.pagina = 1 }
+                            Subtitulo { text: "Registra categorías y proveedores antes de crear productos. Luego registra las entradas y salidas desde Movimientos."; Layout.fillWidth: true }
+                            RowLayout {
+                                Button { text: "Ir a productos"; highlighted: true; onClicked: root.pagina = 1 }
+                                Button { text: "Registrar movimiento"; onClicked: root.abrirMovimiento(null) }
+                            }
                         }
                     }
                     Item { Layout.fillHeight: true }
@@ -163,7 +188,7 @@ ApplicationWindow {
                         Button { text: "+ Producto"; highlighted: true; onClicked: root.abrirProducto(null) }
                         Button { text: "Editar"; enabled: root.fila >= 0; onClicked: root.abrirProducto(root.elegido) }
                         Button {
-                            text: root.elegido.activo ? "Desactivar" : "Reactivar"; enabled: root.fila >= 0
+                            text: root.fila < 0 || root.elegido.activo ? "Desactivar" : "Reactivar"; enabled: root.fila >= 0
                             onClicked: estadoDialog.open()
                         }
                     }
@@ -172,12 +197,17 @@ ApplicationWindow {
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 8; spacing: 2
                             HorizontalHeaderView { syncView: tabla; Layout.fillWidth: true; clip: true }
-                            TableView {
-                                id: tabla
+                            Item {
                                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                                TableView {
+                                id: tabla
+                                anchors.fill: parent; clip: true
                                 model: root.inventory.productos
                                 rowSpacing: 1; columnSpacing: 1
-                                columnWidthProvider: function(c) { return [112,184,140,155,105,76,76,95][c] }
+                                columnWidthProvider: function(c) {
+                                    return [112,184,140,155,105,76,76,95][c] * Math.max(1, (tabla.width - 7) / 943)
+                                }
+                                onWidthChanged: forceLayout()
                                 rowHeightProvider: function(r) { return 43 }
                                 ScrollBar.vertical: ScrollBar {}
                                 ScrollBar.horizontal: ScrollBar {}
@@ -190,19 +220,120 @@ ApplicationWindow {
                                     Label { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; text: String(display); elide: Text.ElideRight; color: "#e5ecf8" }
                                     TapHandler { onTapped: { root.fila = row; root.elegido = root.inventory.producto(row); root.inventory.limpiarMensaje() } }
                                 }
+                                }
                                 Label { anchors.centerIn: parent; visible: tabla.rows === 0; text: "No se encontraron productos."; color: root.suave }
                             }
                         }
                     }
-                    Subtitulo { text: "Selecciona una fila para editarla. El código y el stock no se modifican desde este formulario."; Layout.fillWidth: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Subtitulo { text: "Selecciona una fila para editarla. El stock se modifica mediante movimientos."; Layout.fillWidth: true }
+                        Button { text: "Registrar movimiento"; enabled: root.fila >= 0 && !!root.elegido.activo; onClicked: root.abrirMovimiento(root.elegido) }
+                    }
                 }
                 CatalogPage { esProveedor: false }
                 CatalogPage { esProveedor: true }
+                ColumnLayout {
+                    spacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Titulo { text: "Movimientos de inventario" }
+                            Subtitulo { text: "Entradas, salidas y ajustes con historial de existencias."; Layout.fillWidth: true }
+                        }
+                        Button { text: "+ Movimiento"; highlighted: true; onClicked: root.abrirMovimiento(null) }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 8
+                        color: root.panel; border.color: root.borde
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: 12; spacing: 8
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label { text: "Historial"; font.bold: true; font.pixelSize: 18; Layout.fillWidth: true }
+                                Subtitulo { text: String(root.inventory.movimientos.length) + " registros · UTC" }
+                            }
+                            ListView {
+                                id: historial
+                                Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 7
+                                model: root.inventory.movimientos
+                                ScrollBar.vertical: ScrollBar {}
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: ListView.view.width; height: 106; radius: 7; color: "#1b293c"
+                                    RowLayout {
+                                        anchors.fill: parent; anchors.margins: 12; spacing: 12
+                                        Rectangle {
+                                            Layout.preferredWidth: 84; Layout.preferredHeight: 32; radius: 6
+                                            color: modelData.tipo === "ENTRADA" ? "#14532d" : modelData.tipo === "SALIDA" ? "#7f1d1d" : "#58401a"
+                                            Label { anchors.centerIn: parent; text: modelData.tipo; color: "white"; font.bold: true; font.pixelSize: 12 }
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Label { text: modelData.codigo + " · " + modelData.nombre; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                                            Subtitulo { text: modelData.fecha.replace("T", " ").replace("Z", " UTC") + " · #" + modelData.id; Layout.fillWidth: true }
+                                            Subtitulo { text: modelData.observacion || "Sin observación"; Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight }
+                                        }
+                                        ColumnLayout {
+                                            Layout.preferredWidth: 126
+                                            Label { text: String(modelData.stock_anterior) + " → " + String(modelData.stock_final); font.bold: true; color: "#e7f1ff"; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight }
+                                            Subtitulo { text: modelData.tipo === "AJUSTE" ? "Stock objetivo" : "Cantidad: " + modelData.cantidad; Layout.alignment: Qt.AlignRight }
+                                        }
+                                    }
+                                }
+                            }
+                            Subtitulo { text: "Todavía no hay movimientos. Registra una entrada para comenzar."; visible: historial.count === 0; Layout.fillWidth: true }
+                        }
+                    }
+                    Subtitulo { text: "El stock y el historial se guardan juntos. Un ajuste establece el stock final y requiere una justificación."; Layout.fillWidth: true }
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
                 Label { text: root.inventory.mensaje || "Base de datos local disponible"; color: root.inventory.mensaje ? "#ffb4a9" : root.suave; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 Button { text: "Actualizar"; onClicked: { root.limpiarSeleccion(); root.inventory.recargar() } }
+            }
+        }
+    }
+    Dialog {
+        id: sinActivos; parent: Overlay.overlay; anchors.centerIn: parent
+        modal: true; title: "No hay productos activos"; standardButtons: Dialog.Ok
+        Label { text: "Registra o reactiva un producto antes de registrar un movimiento."; wrapMode: Text.WordWrap; width: 360 }
+    }
+    Dialog {
+        id: movimientoDialog; parent: Overlay.overlay; anchors.centerIn: parent
+        modal: true; title: "Nuevo movimiento"; width: Math.min(540, root.width - 40)
+        contentItem: ColumnLayout {
+            spacing: 8
+            Label { text: "Producto" }
+            ComboBox { id: mproducto; Layout.fillWidth: true; model: root.inventory.productosActivos; textRole: "etiqueta"; valueRole: "id" }
+            Subtitulo {
+                text: mproducto.currentIndex >= 0 && mproducto.currentIndex < root.inventory.productosActivos.length
+                    ? "Existencias actuales: " + root.inventory.productosActivos[mproducto.currentIndex].stock_actual : "Selecciona un producto"
+                Layout.fillWidth: true
+            }
+            Label { text: "Tipo de movimiento" }
+            ComboBox { id: mtipo; Layout.fillWidth: true; model: ["ENTRADA", "SALIDA", "AJUSTE"] }
+            Label { text: mtipo.currentIndex === 2 ? "Stock final deseado" : "Cantidad de unidades" }
+            TextField { id: mcantidad; Layout.fillWidth: true; validator: IntValidator { bottom: mtipo.currentIndex === 2 ? 0 : 1; top: 2147483647 }
+                inputMethodHints: Qt.ImhDigitsOnly }
+            Subtitulo { text: mtipo.currentIndex === 2 ? "El ajuste reemplaza el stock por esta cantidad; no es una diferencia." : "La cantidad debe ser mayor que cero."; Layout.fillWidth: true }
+            Label { text: mtipo.currentIndex === 2 ? "Justificación (obligatoria)" : "Observación (opcional)" }
+            TextField { id: mobservacion; Layout.fillWidth: true; maximumLength: 300 }
+            Label { text: root.inventory.mensaje; visible: text.length > 0; color: "#ffb4a9"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Button { text: "Cancelar"; onClicked: movimientoDialog.close() }
+                Button {
+                    text: "Registrar"; highlighted: true
+                    enabled: mproducto.currentIndex >= 0 && mcantidad.acceptableInput && mcantidad.text.length > 0 && (mtipo.currentIndex !== 2 || mobservacion.text.trim().length > 0)
+                    onClicked: {
+                        if (root.inventory.registrarMovimiento(mproducto.currentValue, mtipo.currentText, Number(mcantidad.text), mobservacion.text)) {
+                            root.limpiarSeleccion(); movimientoDialog.close()
+                        }
+                    }
+                }
             }
         }
     }

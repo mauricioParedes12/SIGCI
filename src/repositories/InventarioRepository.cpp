@@ -1,4 +1,5 @@
 #include "repositories/InventarioRepository.hpp"
+#include "models/MovimientoInventario.hpp"
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QSqlRecord>
@@ -71,4 +72,42 @@ void InventarioRepository::guardarProveedor(int id, const QString& nombre, const
     else ejecutar(q,"UPDATE proveedores SET nombre=?,ruc=?,telefono=?,correo=?,direccion=? WHERE id=?",
         {nombre,ruc,telefono,correo,direccion,id});
     verificarCambio(q);
+}
+
+QVariantList InventarioRepository::movimientos() const {
+    return leer(db, R"(SELECT m.id,m.producto_id,p.codigo,p.nombre,m.tipo,m.cantidad,
+        m.stock_anterior,m.stock_final,m.fecha,m.observacion FROM movimientos m
+        JOIN productos p ON p.id=m.producto_id ORDER BY m.id DESC)");
+}
+void InventarioRepository::registrarMovimiento(int id, const MovimientoInventario& movimiento,
+    const QString& observacion) {
+    if (!db.transaction()) throw std::runtime_error(db.lastError().text().toStdString());
+    try {
+        QSqlQuery consulta(db);
+        ejecutar(consulta, R"(SELECT codigo,nombre,descripcion,precio_centimos,stock_actual,
+            stock_minimo,categoria_id,proveedor_id,activo FROM productos WHERE id=?)", {id});
+        if (!consulta.next()) throw std::runtime_error("Producto inexistente.");
+        Producto p(id,consulta.value(0).toString().toStdString(),consulta.value(1).toString().toStdString(),
+            consulta.value(2).toString().toStdString(),consulta.value(3).toLongLong(),consulta.value(4).toInt(),
+            consulta.value(5).toInt(),consulta.value(6).toInt(),consulta.value(7).toInt(),consulta.value(8).toBool());
+        consulta.finish();
+        const int anterior = p.getStockActual();
+        movimiento.aplicar(p);
+        const int final = p.getStockActual();
+        QSqlQuery cambio(db);
+        ejecutar(cambio, "UPDATE productos SET stock_actual=? WHERE id=? AND stock_actual=? AND activo=1",
+            {final,id,anterior});
+        verificarCambio(cambio);
+        cambio.finish();
+        QSqlQuery registro(db);
+        const auto tipo = movimiento.tipo();
+        ejecutar(registro, R"(INSERT INTO movimientos(producto_id,tipo,cantidad,stock_anterior,stock_final,observacion)
+            VALUES(?,?,?,?,?,?))", {id,QString::fromUtf8(tipo.data(),qsizetype(tipo.size())),movimiento.cantidad(),anterior,final,observacion});
+        verificarCambio(registro);
+        registro.finish();
+        if (!db.commit()) throw std::runtime_error(db.lastError().text().toStdString());
+    } catch (...) {
+        db.rollback();
+        throw;
+    }
 }
