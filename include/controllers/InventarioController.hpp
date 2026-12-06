@@ -1,0 +1,44 @@
+#pragma once
+#include <QObject>
+#include <QVariantList>
+#include <QVariantMap>
+#include "models/ProductoTableModel.hpp"
+#include "services/InventarioService.hpp"
+#include <functional>
+
+class InventarioController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QAbstractItemModel* productos READ productos CONSTANT)
+    Q_PROPERTY(QVariantList categorias READ categorias NOTIFY datosChanged)
+    Q_PROPERTY(QVariantList proveedores READ proveedores NOTIFY datosChanged)
+    Q_PROPERTY(QVariantMap resumen READ resumen NOTIFY datosChanged)
+    Q_PROPERTY(QString mensaje READ mensaje NOTIFY mensajeChanged)
+    InventarioService& service;
+    ProductoTableModel modelo;
+    QVariantList listaCategorias, listaProveedores;
+    QVariantMap datosResumen;
+    QString textoMensaje;
+    void cargar();
+    void setMensaje(const QString& texto);
+    bool operar(const std::function<void()>& accion);
+public:
+    explicit InventarioController(InventarioService& servicio, QObject* parent = nullptr);
+    QAbstractItemModel* productos() { return &modelo; }
+    QVariantList categorias() const { return listaCategorias; }
+    QVariantList proveedores() const { return listaProveedores; }
+    QVariantMap resumen() const { return datosResumen; }
+    QString mensaje() const { return textoMensaje; }
+    Q_INVOKABLE bool recargar();
+    Q_INVOKABLE void limpiarMensaje() { setMensaje({}); }
+    Q_INVOKABLE void buscar(const QString& texto) { modelo.buscar(texto); }
+    Q_INVOKABLE QVariantMap producto(int fila) const;
+    Q_INVOKABLE bool guardarProducto(int id, const QString& codigo, const QString& nombre,
+        const QString& descripcion, const QString& precio, int minimo, int categoria, int proveedor);
+    Q_INVOKABLE bool cambiarActivo(int id, bool activo);
+    Q_INVOKABLE bool guardarCategoria(int id, const QString& nombre, const QString& descripcion);
+    Q_INVOKABLE bool guardarProveedor(int id, const QString& nombre, const QString& ruc,
+        const QString& telefono, const QString& correo, const QString& direccion);
+signals:
+    void datosChanged();
+    void mensajeChanged();
+};

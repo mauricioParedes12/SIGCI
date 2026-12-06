@@ -156,7 +156,7 @@ bool DatabaseManager::initialize() {
 
         R"(
             INSERT INTO app_metadata (clave, valor)
-            VALUES ('version', '0.2.0')
+            VALUES ('version', '0.3.0')
             ON CONFLICT(clave)
             DO UPDATE SET valor = excluded.valor
         )"
