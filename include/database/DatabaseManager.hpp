@@ -20,6 +20,8 @@ public:
         const DatabaseManager&
     ) = delete;
 
+    // Compartido por la aplicación y las pruebas con SQLite temporal.
+    static bool inicializarEsquema(QSqlDatabase database, QString& errorMessage);
     bool connect();
     void disconnect();
 
