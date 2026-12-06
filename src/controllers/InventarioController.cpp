@@ -1,0 +1,57 @@
+#include "controllers/InventarioController.hpp"
+#include <exception>
+#include <utility>
+
+InventarioController::InventarioController(InventarioService& servicio, QObject* parent)
+    : QObject(parent), service(servicio) {}
+void InventarioController::setMensaje(const QString& texto) {
+    if (textoMensaje == texto) return;
+    textoMensaje = texto; emit mensajeChanged();
+}
+void InventarioController::cargar() {
+    auto filas = service.productos();
+    auto cats = service.categorias(); auto provs = service.proveedores();
+    qint64 activos = 0, criticos = 0, unidades = 0;
+    for (const auto& v : filas) {
+        const auto p = v.toMap();
+        if (!p.value("activo").toBool()) continue;
+        ++activos;
+        const int stock = p.value("stock_actual").toInt();
+        unidades += stock;
+        if (stock <= p.value("stock_minimo").toInt()) ++criticos;
+    }
+    listaCategorias = std::move(cats); listaProveedores = std::move(provs);
+    datosResumen = {{"activos",activos},{"criticos",criticos},{"unidades",unidades},{"proveedores",qint64(listaProveedores.size())}};
+    modelo.actualizar(std::move(filas)); emit datosChanged();
+}
+bool InventarioController::operar(const std::function<void()>& accion) {
+    setMensaje({});
+    try { accion(); }
+    catch (const std::exception& e) { setMensaje(QString::fromUtf8(e.what())); return false; }
+    // Una escritura exitosa no debe repetirse si falla solamente la recarga.
+    try { cargar(); }
+    catch (const std::exception& e) { setMensaje(QStringLiteral("Guardado, pero no se pudo actualizar la vista: ") + QString::fromUtf8(e.what())); }
+    return true;
+}
+bool InventarioController::recargar() {
+    setMensaje({});
+    try { cargar(); return true; }
+    catch (const std::exception& e) { setMensaje(QString::fromUtf8(e.what())); return false; }
+}
+QVariantMap InventarioController::producto(int fila) const {
+    auto p = modelo.producto(fila);
+    if (!p.isEmpty()) p.insert("precioTexto", InventarioService::mostrarPrecio(p.value("precio_centimos").toLongLong()));
+    return p;
+}
+bool InventarioController::guardarProducto(int id, const QString& codigo, const QString& nombre,
+    const QString& descripcion, const QString& precio, int minimo, int categoria, int proveedor) {
+    return operar([&]{ service.guardarProducto(id,codigo,nombre,descripcion,precio,minimo,categoria,proveedor); });
+}
+bool InventarioController::cambiarActivo(int id, bool activo) { return operar([&]{service.cambiarActivo(id,activo);}); }
+bool InventarioController::guardarCategoria(int id, const QString& nombre, const QString& descripcion) {
+    return operar([&]{service.guardarCategoria(id,nombre,descripcion);});
+}
+bool InventarioController::guardarProveedor(int id, const QString& nombre, const QString& ruc,
+    const QString& telefono, const QString& correo, const QString& direccion) {
+    return operar([&]{service.guardarProveedor(id,nombre,ruc,telefono,correo,direccion);});
+}

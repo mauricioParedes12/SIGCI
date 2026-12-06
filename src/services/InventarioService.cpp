@@ -1,0 +1,51 @@
+#include "services/InventarioService.hpp"
+#include "models/Producto.hpp"
+#include "models/Categoria.hpp"
+#include "models/Proveedor.hpp"
+#include <QRegularExpression>
+#include <limits>
+#include <stdexcept>
+
+namespace {
+QString noNulo(QString s) { return s.isNull() ? QStringLiteral("") : s; }
+void validarId(int id) { if (id < 0) throw std::invalid_argument("ID invalido."); }
+}
+qint64 InventarioService::convertirPrecio(const QString& texto) {
+    static const QRegularExpression formato(QStringLiteral(R"(^([0-9]+)(?:[.,]([0-9]{1,2}))?$)"));
+    const auto m = formato.match(texto.trimmed());
+    if (!m.hasMatch()) throw std::invalid_argument("Precio invalido: use hasta dos decimales.");
+    bool ok = false;
+    const qint64 entero = m.captured(1).toLongLong(&ok);
+    const qint64 decimales = m.captured(2).leftJustified(2, QLatin1Char('0')).toLongLong();
+    if (!ok || entero > (std::numeric_limits<qint64>::max() - decimales) / 100)
+        throw std::overflow_error("Precio fuera de rango.");
+    return entero * 100 + decimales;
+}
+QString InventarioService::mostrarPrecio(qint64 centimos) {
+    return QStringLiteral("%1.%2").arg(centimos / 100).arg(centimos % 100, 2, 10, QLatin1Char('0'));
+}
+void InventarioService::guardarProducto(int id, QString codigo, QString nombre, QString descripcion,
+    QString precio, int minimo, int categoria, int proveedor) {
+    codigo = codigo.trimmed(); nombre = nombre.trimmed(); descripcion = noNulo(descripcion);
+    const auto centimos = convertirPrecio(precio);
+    // La entidad valida el dominio; la edición nunca reemplaza el stock persistido.
+    const Producto p(id,codigo.toStdString(),nombre.toStdString(),descripcion.toStdString(),
+        centimos,0,minimo,categoria,proveedor);
+    repo.guardarProducto(p.getId(),codigo,nombre,descripcion,centimos,minimo,categoria,proveedor);
+}
+void InventarioService::cambiarActivo(int id, bool activo) {
+    if (id <= 0) throw std::invalid_argument("Seleccione un producto.");
+    repo.cambiarActivo(id, activo);
+}
+void InventarioService::guardarCategoria(int id, QString nombre, QString descripcion) {
+    validarId(id); nombre = nombre.trimmed(); descripcion = noNulo(descripcion);
+    const Categoria c(id,nombre.toStdString(),descripcion.toStdString());
+    repo.guardarCategoria(c.getId(),nombre,descripcion);
+}
+void InventarioService::guardarProveedor(int id, QString nombre, QString ruc, QString telefono,
+    QString correo, QString direccion) {
+    validarId(id); nombre = nombre.trimmed(); ruc = ruc.trimmed();
+    telefono = noNulo(telefono.trimmed()); correo = noNulo(correo.trimmed()); direccion = noNulo(direccion.trimmed());
+    const Proveedor p(id,nombre.toStdString(),ruc.toStdString(),telefono.toStdString(),correo.toStdString(),direccion.toStdString());
+    repo.guardarProveedor(p.getId(),nombre,ruc,telefono,correo,direccion);
+}
