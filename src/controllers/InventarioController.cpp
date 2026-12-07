@@ -1,9 +1,16 @@
 #include "controllers/InventarioController.hpp"
 #include <exception>
 #include <utility>
+#include <QtConcurrent/QtConcurrentRun>
 
 InventarioController::InventarioController(InventarioService& servicio, QObject* parent)
     : QObject(parent), service(servicio) {
+    connect(&tareaExportacion, &QFutureWatcher<QString>::finished, this, [this]{
+        const auto error=tareaExportacion.result();
+        exportacionMs_=relojExportacion.elapsed(); exportando_=false;
+        setMensaje(error.isEmpty()?QStringLiteral("Reporte CSV guardado en %1 ms.").arg(exportacionMs_):error);
+        emit exportacionChanged();
+    });
     // Observer: conexión administrada por QObject, sin punteros colgantes.
     connect(&service, &InventarioService::stockCambiado, this, [this](int id) {
         try {
@@ -89,8 +96,22 @@ bool InventarioController::importarCSV(const QUrl& archivo) {
     if(ok && mensaje().isEmpty())setMensaje(QStringLiteral("Importación completada: %1 productos.").arg(n));
     return ok;
 }
+InventarioController::~InventarioController() {
+    // El worker no captura this ni una conexión SQL; esperar garantiza cierre ordenado.
+    tareaExportacion.waitForFinished();
+}
 bool InventarioController::exportarCSV(const QUrl& archivo, bool historial) {
+    if(exportando_)return false;
     setMensaje({});
-    try {service.exportar(archivo,historial);setMensaje(QStringLiteral("Reporte CSV guardado."));return true;}
-    catch(const std::exception& e){setMensaje(QString::fromUtf8(e.what()));return false;}
+    try {
+        relojExportacion.start();
+        const auto filas=historial?service.movimientos():service.productos();
+        exportando_=true;emit exportacionChanged();
+        tareaExportacion.setFuture(QtConcurrent::run([archivo,historial,filas]()->QString {
+            try {InventarioService::exportarDatos(archivo,historial,filas);return {};}
+            catch(const std::exception& e){return QString::fromUtf8(e.what());}
+            catch(...){return QStringLiteral("Error inesperado al exportar.");}
+        }));
+        return true;
+    }catch(const std::exception& e){exportando_=false;emit exportacionChanged();setMensaje(QString::fromUtf8(e.what()));return false;}
 }

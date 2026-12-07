@@ -192,7 +192,7 @@ bool DatabaseManager::inicializarEsquema(QSqlDatabase database, QString& errorMe
 
         R"(
             INSERT INTO app_metadata (clave, valor)
-            VALUES ('version', '0.7.0')
+            VALUES ('version', '0.8.0')
             ON CONFLICT(clave)
             DO UPDATE SET valor = excluded.valor
         )"

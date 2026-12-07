@@ -11,6 +11,7 @@ public:
     QVariantList alertas() const;
     int importar(const FuenteProductos& fuente, const QUrl& archivo);
     void exportar(const QUrl& archivo, bool historial) const;
+    static void exportarDatos(const QUrl& archivo, bool historial, const QVariantList& filas);
     static qint64 convertirPrecio(const QString& texto);
     static QString mostrarPrecio(qint64 centimos);
     QVariantList movimientos() const { return repo.movimientos(); }

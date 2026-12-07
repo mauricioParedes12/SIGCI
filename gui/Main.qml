@@ -146,7 +146,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Subtitulo { text: "SQLite · Almacenamiento local"; Layout.fillWidth: true }
-                Subtitulo { text: "v0.7.0 · Tecnología de Objetos"; Layout.fillWidth: true }
+                Subtitulo { text: "v0.8.0 · Tecnología de Objetos"; Layout.fillWidth: true }
             }
         }
         ColumnLayout {
@@ -325,9 +325,13 @@ ApplicationWindow {
                         Tarjeta { nombre: "Movimientos"; valor: String(root.inventory.movimientos.length); detalle: "Historial" }
                     }
                     RowLayout {
-                        Button { text: "Exportar productos"; onClicked: { salidaCSV.historial = false; salidaCSV.open() } }
-                        Button { text: "Exportar movimientos"; onClicked: { salidaCSV.historial = true; salidaCSV.open() } }
+                        Button { text: "Exportar productos"; enabled: !root.inventory.exportando; onClicked: { salidaCSV.historial = false; salidaCSV.open() } }
+                        Button { text: "Exportar movimientos"; enabled: !root.inventory.exportando; onClicked: { salidaCSV.historial = true; salidaCSV.open() } }
                         Button { text: "Importar productos"; highlighted: true; onClicked: entradaCSV.open() }
+                    }
+                    RowLayout {
+                        BusyIndicator { running: root.inventory.exportando; visible: running }
+                        Subtitulo { text: root.inventory.exportando ? "Exportando en segundo plano…" : "Última exportación: " + root.inventory.exportacionMs + " ms" }
                     }
                     Subtitulo { text: "CSV de entrada (UTF-8, coma): codigo,nombre,descripcion,precio,stock_minimo,categoria_id,proveedor_id"; Layout.fillWidth: true }
                     Subtitulo { text: "Categorías (ID: nombre): " + root.inventory.categorias.map(c => c.id + ": " + c.nombre).join(" · "); Layout.fillWidth: true }

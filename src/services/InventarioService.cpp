@@ -101,13 +101,16 @@ QString campoCSV(QString s) {
 }
 }
 void InventarioService::exportar(const QUrl& archivo, bool historial) const {
+    exportarDatos(archivo,historial,historial?repo.movimientos():repo.productos());
+}
+void InventarioService::exportarDatos(const QUrl& archivo, bool historial, const QVariantList& filas) {
     if(!archivo.isLocalFile())throw std::invalid_argument("Seleccione un archivo local.");
     QSaveFile f(archivo.toLocalFile());
     if(!f.open(QIODevice::WriteOnly))throw std::runtime_error(f.errorString().toStdString());
     const QStringList columnas=historial ? QStringList{"id","codigo","nombre","tipo","cantidad","stock_anterior","stock_final","fecha","observacion"} : QStringList{"codigo","nombre","categoria","proveedor","precio_centimos","stock_actual","stock_minimo","activo"};
     auto escribir=[&](const QString& linea){auto b=linea.toUtf8();if(f.write(b)!=b.size())throw std::runtime_error(f.errorString().toStdString());};
     escribir(QString(QChar(0xfeff))+columnas.join(',')+"\r\n");
-    for(const auto& v:historial?repo.movimientos():repo.productos()){
+    for(const auto& v:filas){
         QStringList campos; auto p=v.toMap(); for(const auto& c:columnas)campos.append(campoCSV(p.value(c).toString()));
         escribir(campos.join(',')+"\r\n");
     }
