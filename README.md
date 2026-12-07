@@ -28,7 +28,7 @@ El sistema busca automatizar la gestión de productos, categorías, proveedores,
 - Servicios y repositorios.
 - Patrones de diseño.
 
-## Patrones de diseño previstos
+## Patrones de diseño implementados
 
 - Factory Method.
 - Adapter.
@@ -36,7 +36,7 @@ El sistema busca automatizar la gestión de productos, categorías, proveedores,
 
 ## Estado del proyecto
 
-v0.9.0 — desarrollo del laboratorio 11. Validar en el kit Qt de destino.
+v1.0.0 — desarrollo del laboratorio 11. Validar en el kit Qt de destino.
 
 ## Contexto académico
 
@@ -73,6 +73,15 @@ La base de datos se guarda en la ubicación local de la aplicación. La versión
 
 ## Pruebas
 
-CTest registra tres ejecutables: ModelosDominio, MovimientosDominio e InventarioIntegracion. Los dos primeros contienen 12 casos cada uno. El tercero verifica el esquema real, catálogo, reglas de stock, historial y rollback ante un fallo inducido. Véase `teo/lab10/avance-v0.4.0.md`.
+CTest registra cuatro ejecutables: ModelosDominio, MovimientosDominio, InventarioIntegracion y PatronesDiseno. Los dos primeros contienen 12 casos cada uno. El tercero verifica el esquema real, catálogo, reglas de stock, historial y rollback ante un fallo inducido. Véase `teo/lab10/avance-v0.4.0.md`.
 
-Los tres patrones de diseño siguen siendo candidatos para el laboratorio 11; la selección de clases de movimiento en el servicio no se presenta como Factory Method de GoF.
+En el laboratorio 11 se incorporan creadores polimórficos, el adaptador CSV y señales/slots como Observer; las exportaciones usan un snapshot y QtConcurrent. Véanse los documentos en `teo/lab11/`.
+
+## Laboratorio 11
+
+- Alertas: umbral inclusivo, sugerencia mínima de reposición; se actualizan tras los movimientos confirmados.
+- Reportes: exportación CSV de catálogo e historial; importación de productos nuevos con stock cero, con rollback si alguna fila falla. El CSV de entrada usa IDs de categoría y proveedor existentes, no el formato de reporte.
+- `SIGCI.exe --demo` usa una base independiente para ensayos; no elimina la base normal.
+- `benchmark_reportes.exe` y `experimento_inventario.exe` generan CSV de mediciones reproducibles, sin tocar la base normal.
+- Consulte `teo/lab11/PROTOCOLO.md`, `PATRONES.md`, `TRAZABILIDAD.md`, `EVIDENCIAS.md`, el Manual y la Memoria Descriptiva.
+- No se ha concedido licencia en nombre de los autores: revisar `LICENSE.propuesta.txt` y renombrar a LICENSE si todos los titulares aceptan. Las bibliotecas Qt conservan su propia licencia.

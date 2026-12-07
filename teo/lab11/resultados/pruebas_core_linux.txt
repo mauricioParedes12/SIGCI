@@ -1,0 +1,29 @@
+[OK] Creacion de producto
+[OK] Entrada de stock
+[OK] Salida de stock
+[OK] Rechazo de stock insuficiente
+[OK] Alerta de reposicion
+[OK] Calculo del valor de existencias
+[OK] Rechazo de precio negativo
+[OK] Rechazo de entrada negativa
+[OK] Producto inactivo
+[OK] Creacion de categoria
+[OK] Creacion de proveedor
+[OK] Rechazo de RUC invalido
+
+Pruebas exitosas: 12
+Pruebas fallidas: 0
+[OK] Entrada polimorfica
+[OK] Salida
+[OK] Salida exacta
+[OK] Salida insuficiente
+[OK] Entrada cero
+[OK] Salida negativa
+[OK] Ajuste hacia arriba
+[OK] Ajuste a cero
+[OK] Ajuste negativo
+[OK] Ajuste sin cambio
+[OK] Producto inactivo
+[OK] Desbordamiento de stock
+Casos exitosos: 12
+[OK] Factory Method: 3 creadores, stock final 2

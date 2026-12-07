@@ -5,6 +5,9 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QFile>
+#include <QEventLoop>
+#include <QTimer>
+#include "controllers/InventarioController.hpp"
 #include <iostream>
 #include <stdexcept>
 void exigir(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);}
@@ -38,6 +41,13 @@ int main(int argc,char** argv){
             service.registrarMovimiento(id,"SALIDA",5,"");exigir(eventos==2&&service.alertas().size()==1,"Observer umbral");
             const auto out=dir.filePath("reporte.csv");service.exportar(QUrl::fromLocalFile(out),false);
             QFile archivo(out);exigir(archivo.open(QIODevice::ReadOnly)&&archivo.readAll().contains("A1"),"Exportacion");
+            InventarioController controller(service);exigir(controller.recargar(),"Recarga");
+            const auto asyncOut=dir.filePath("async.csv"); QEventLoop loop; QTimer limite;limite.setSingleShot(true);
+            QObject::connect(&limite,&QTimer::timeout,&loop,&QEventLoop::quit);
+            QObject::connect(&controller,&InventarioController::exportacionChanged,&loop,[&]{if(!controller.exportando())loop.quit();});
+            exigir(controller.exportarCSV(QUrl::fromLocalFile(asyncOut),false),"Inicio exportacion concurrente");
+            limite.start(10000);if(controller.exportando())loop.exec();exigir(!controller.exportando(),"Timeout de exportacion");
+            QFile asyncFile(asyncOut);exigir(asyncFile.open(QIODevice::ReadOnly),"Archivo concurrente");archivo.seek(0);exigir(archivo.readAll()==asyncFile.readAll(),"Reportes distintos");
             std::cout<<"[OK] Factory Method, Adapter CSV, rollback, Observer y exportacion.\n";
         }catch(const std::exception& e){std::cerr<<e.what()<<'\n';resultado=1;}
         db.close();

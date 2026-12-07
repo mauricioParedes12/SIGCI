@@ -11,8 +11,8 @@
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("SIGCI");
-    app.setApplicationVersion("0.9.0");
+    app.setApplicationName(app.arguments().contains("--demo") ? "SIGCI-Lab11-Demo" : "SIGCI");
+    app.setApplicationVersion("1.0.0");
     app.setOrganizationName("SIGCI");
     QQuickStyle::setStyle("Material");
     DatabaseManager databaseManager;

@@ -67,15 +67,17 @@ void InventarioService::registrarMovimiento(int id, const QString& tipo, int can
     emit stockCambiado(id); // Solo después de confirmar la transacción.
 }
 
-QVariantList InventarioService::alertas() const {
+QVariantList InventarioService::alertas() const { return alertasDe(repo.productos()); }
+QVariantList InventarioService::alertasDe(const QVariantList& filas) {
     QVariantList resultado;
-    for (const auto& fila : repo.productos()) {
+    for (const auto& fila : filas) {
         auto p = fila.toMap();
         const int stock = p.value("stock_actual").toInt();
         const int minimo = p.value("stock_minimo").toInt();
         if (p.value("activo").toBool() && stock <= minimo) {
             // Regla simple: alcanzar mínimo + 1; no es un pronóstico.
             p.insert("reposicion", qint64(minimo) + 1 - stock);
+            p.insert("reposicionPosible", minimo < std::numeric_limits<int>::max());
             resultado.append(p);
         }
     }

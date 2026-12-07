@@ -34,7 +34,7 @@ void InventarioController::cargar() {
     auto filas = service.productos();
     auto cats = service.categorias(); auto provs = service.proveedores();
     auto historial = service.movimientos();
-    auto alertas = service.alertas();
+    auto alertas = InventarioService::alertasDe(filas);
     QVariantList productosActivos;
     qint64 activos = 0, criticos = 0, unidades = 0;
     for (const auto& v : filas) {

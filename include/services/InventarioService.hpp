@@ -9,6 +9,7 @@ class InventarioService : public QObject {
 public:
     explicit InventarioService(InventarioRepository& repository) : repo(repository) {}
     QVariantList alertas() const;
+    static QVariantList alertasDe(const QVariantList& filas);
     int importar(const FuenteProductos& fuente, const QUrl& archivo);
     void exportar(const QUrl& archivo, bool historial) const;
     static void exportarDatos(const QUrl& archivo, bool historial, const QVariantList& filas);
