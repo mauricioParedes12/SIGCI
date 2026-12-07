@@ -36,7 +36,7 @@ El sistema busca automatizar la gestión de productos, categorías, proveedores,
 
 ## Estado del proyecto
 
-v0.8.0 — desarrollo del laboratorio 11. Validar en el kit Qt de destino.
+v0.9.0 — desarrollo del laboratorio 11. Validar en el kit Qt de destino.
 
 ## Contexto académico
 
