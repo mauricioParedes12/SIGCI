@@ -63,4 +63,20 @@ void InventarioService::registrarMovimiento(int id, const QString& tipo, int can
         movimiento = std::make_unique<Ajuste>(cantidad);
     } else throw std::invalid_argument("Tipo de movimiento invalido.");
     repo.registrarMovimiento(id,*movimiento,observacion);
+    emit stockCambiado(id); // Solo después de confirmar la transacción.
+}
+
+QVariantList InventarioService::alertas() const {
+    QVariantList resultado;
+    for (const auto& fila : repo.productos()) {
+        auto p = fila.toMap();
+        const int stock = p.value("stock_actual").toInt();
+        const int minimo = p.value("stock_minimo").toInt();
+        if (p.value("activo").toBool() && stock <= minimo) {
+            // Regla simple: alcanzar mínimo + 1; no es un pronóstico.
+            p.insert("reposicion", qint64(minimo) + 1 - stock);
+            resultado.append(p);
+        }
+    }
+    return resultado;
 }

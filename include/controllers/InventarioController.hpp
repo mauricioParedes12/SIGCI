@@ -14,18 +14,23 @@ class InventarioController : public QObject {
     Q_PROPERTY(QVariantList movimientos READ movimientos NOTIFY datosChanged)
     Q_PROPERTY(QVariantList productosActivos READ productosActivos NOTIFY datosChanged)
     Q_PROPERTY(QVariantMap resumen READ resumen NOTIFY datosChanged)
+    Q_PROPERTY(QVariantList alertas READ alertas NOTIFY datosChanged)
+    Q_PROPERTY(QString avisoStock READ avisoStock NOTIFY avisoStockChanged)
     Q_PROPERTY(QString mensaje READ mensaje NOTIFY mensajeChanged)
     InventarioService& service;
     ProductoTableModel modelo;
     QVariantList listaCategorias, listaProveedores, listaMovimientos, listaActivos;
     QVariantMap datosResumen;
-    QString textoMensaje;
+    QString textoMensaje, aviso;
+    QVariantList listaAlertas;
     void cargar();
     void setMensaje(const QString& texto);
     bool operar(const std::function<void()>& accion);
 public:
     explicit InventarioController(InventarioService& servicio, QObject* parent = nullptr);
     QAbstractItemModel* productos() { return &modelo; }
+    QVariantList alertas() const { return listaAlertas; }
+    QString avisoStock() const { return aviso; }
     QVariantList categorias() const { return listaCategorias; }
     QVariantList proveedores() const { return listaProveedores; }
     QVariantList movimientos() const { return listaMovimientos; }
@@ -44,6 +49,7 @@ public:
     Q_INVOKABLE bool guardarProveedor(int id, const QString& nombre, const QString& ruc,
         const QString& telefono, const QString& correo, const QString& direccion);
 signals:
+    void avisoStockChanged();
     void datosChanged();
     void mensajeChanged();
 };

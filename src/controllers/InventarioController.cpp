@@ -3,7 +3,22 @@
 #include <utility>
 
 InventarioController::InventarioController(InventarioService& servicio, QObject* parent)
-    : QObject(parent), service(servicio) {}
+    : QObject(parent), service(servicio) {
+    // Observer: conexión administrada por QObject, sin punteros colgantes.
+    connect(&service, &InventarioService::stockCambiado, this, [this](int id) {
+        try {
+            aviso = QStringLiteral("Movimiento confirmado.");
+            for (const auto& v : service.alertas()) {
+                const auto p = v.toMap();
+                if (p.value("id").toInt() == id) {
+                    aviso = QStringLiteral("Stock crítico: ") + p.value("nombre").toString();
+                    break;
+                }
+            }
+        } catch (const std::exception&) { aviso = QStringLiteral("Movimiento confirmado; consulte las alertas."); }
+        emit avisoStockChanged();
+    });
+}
 void InventarioController::setMensaje(const QString& texto) {
     if (textoMensaje == texto) return;
     textoMensaje = texto; emit mensajeChanged();
@@ -12,6 +27,7 @@ void InventarioController::cargar() {
     auto filas = service.productos();
     auto cats = service.categorias(); auto provs = service.proveedores();
     auto historial = service.movimientos();
+    auto alertas = service.alertas();
     QVariantList productosActivos;
     qint64 activos = 0, criticos = 0, unidades = 0;
     for (const auto& v : filas) {
@@ -28,6 +44,7 @@ void InventarioController::cargar() {
     listaMovimientos = std::move(historial); listaActivos = std::move(productosActivos);
     listaCategorias = std::move(cats); listaProveedores = std::move(provs);
     datosResumen = {{"activos",activos},{"criticos",criticos},{"unidades",unidades},{"proveedores",qint64(listaProveedores.size())}};
+    listaAlertas = std::move(alertas);
     modelo.actualizar(std::move(filas)); emit datosChanged();
 }
 bool InventarioController::operar(const std::function<void()>& accion) {

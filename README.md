@@ -36,7 +36,7 @@ El sistema busca automatizar la gestión de productos, categorías, proveedores,
 
 ## Estado del proyecto
 
-v0.4.0 — prototipo funcional para el laboratorio 10 (pendiente de validar la aplicación completa en Windows).
+v0.5.0 — desarrollo del laboratorio 11. Validar en el kit Qt de destino.
 
 ## Contexto académico
 

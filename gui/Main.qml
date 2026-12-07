@@ -126,7 +126,7 @@ ApplicationWindow {
                 Subtitulo { text: "CONTROL DE INVENTARIO"; font.pixelSize: 10 }
                 Item { Layout.preferredHeight: 18 }
                 Repeater {
-                    model: ["Resumen", "Productos", "Categorías", "Proveedores", "Movimientos"]
+                    model: ["Resumen", "Productos", "Categorías", "Proveedores", "Movimientos", "Alertas"]
                     delegate: Basic.Button {
                         id: navButton
                         required property int index
@@ -145,7 +145,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Subtitulo { text: "SQLite · Almacenamiento local"; Layout.fillWidth: true }
-                Subtitulo { text: "v0.4.0 · Tecnología de Objetos"; Layout.fillWidth: true }
+                Subtitulo { text: "v0.5.0 · Tecnología de Objetos"; Layout.fillWidth: true }
             }
         }
         ColumnLayout {
@@ -287,6 +287,32 @@ ApplicationWindow {
                         }
                     }
                     Subtitulo { text: "El stock y el historial se guardan juntos. Un ajuste establece el stock final y requiere una justificación."; Layout.fillWidth: true }
+                }
+                ColumnLayout {
+                    spacing: 12
+                    Titulo { text: "Alertas de stock" }
+                    Subtitulo { text: "Productos activos con existencias iguales o inferiores al mínimo."; Layout.fillWidth: true }
+                    Label { text: root.inventory.avisoStock; color: "#fbbf24"; visible: text.length > 0; Layout.fillWidth: true }
+                    ListView {
+                        id: alertList; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 8
+                        model: root.inventory.alertas
+                        ScrollBar.vertical: ScrollBar {}
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: ListView.view.width; height: 84; radius: 8; color: root.panel; border.color: root.borde
+                            RowLayout {
+                                anchors.fill: parent; anchors.margins: 12
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: modelData.codigo + " · " + modelData.nombre; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                                    Subtitulo { text: "Stock: " + modelData.stock_actual + " / mínimo: " + modelData.stock_minimo + " · Reposición sugerida: " + modelData.reposicion; Layout.fillWidth: true }
+                                }
+                                Button { text: "Registrar entrada"; onClicked: root.abrirMovimiento(modelData) }
+                            }
+                        }
+                        Label { anchors.centerIn: parent; text: "No hay productos críticos."; visible: alertList.count === 0; color: root.suave }
+                    }
+                    Subtitulo { text: "Sugerencia: superar el mínimo en una unidad. No sustituye una política de compras."; Layout.fillWidth: true }
                 }
             }
             RowLayout {

@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
             comprobar(!c.guardarProducto(0,"P-002","Invalido","","10",0,99,1),"FK inexistente aceptada");
             comprobar(c.registrarMovimiento(id,"ENTRADA",7,"Apertura"),"Entrada inicial");
             comprobar(c.movimientos().size()==1,"Historial inicial");
+            comprobar(c.alertas().isEmpty(),"Alerta falsa");
             comprobar(c.resumen().value("unidades").toLongLong()==7,"Resumen no actualizado");
             comprobar(!c.registrarMovimiento(id,"SALIDA",8,""),"Salida superior al stock aceptada");
             comprobar(!c.registrarMovimiento(id,"ENTRADA",0,""),"Entrada cero aceptada");
@@ -63,6 +64,7 @@ int main(int argc, char** argv) {
             c.buscar("");
             comprobar(c.registrarMovimiento(id,"SALIDA",3,"Venta"),"Salida valida");
             comprobar(c.producto(0).value("stock_actual").toInt()==4,"Stock de salida incorrecto");
+            comprobar(c.alertas().size()==1 && c.avisoStock().contains("Stock crítico"),"Observer no notifica stock critico");
             comprobar(c.registrarMovimiento(id,"AJUSTE",0,"Conteo fisico"),"Ajuste a cero");
             comprobar(c.movimientos().size()==3,"Historial incompleto");
             auto ultimo=c.movimientos().first().toMap();
