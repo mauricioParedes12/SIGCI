@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SIGCI VERSION 0.6.0 DESCRIPTION "Sistema de Gestion y Control de Inventarios" LANGUAGES CXX)
+project(SIGCI VERSION 0.7.0 DESCRIPTION "Sistema de Gestion y Control de Inventarios" LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -8,6 +8,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 add_library(sigci_core STATIC
     include/models/Producto.hpp include/models/Categoria.hpp include/models/Proveedor.hpp
     src/models/Producto.cpp src/models/Categoria.cpp src/models/Proveedor.cpp
+    include/patterns/MovimientoFactory.hpp
     include/models/MovimientoInventario.hpp src/models/MovimientoInventario.cpp)
 set_target_properties(sigci_core PROPERTIES AUTOMOC OFF AUTOUIC OFF)
 target_include_directories(sigci_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -36,4 +37,7 @@ if(BUILD_TESTING)
     set_target_properties(test_movimientos PROPERTIES AUTOMOC OFF AUTOUIC OFF)
     target_link_libraries(test_movimientos PRIVATE sigci_core)
     add_test(NAME MovimientosDominio COMMAND test_movimientos)
+    add_executable(test_patrones tests/test_patrones.cpp)
+    target_link_libraries(test_patrones PRIVATE sigci_inventario)
+    add_test(NAME PatronesDiseno COMMAND test_patrones)
 endif()

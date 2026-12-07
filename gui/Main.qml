@@ -146,7 +146,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Subtitulo { text: "SQLite · Almacenamiento local"; Layout.fillWidth: true }
-                Subtitulo { text: "v0.6.0 · Tecnología de Objetos"; Layout.fillWidth: true }
+                Subtitulo { text: "v0.7.0 · Tecnología de Objetos"; Layout.fillWidth: true }
             }
         }
         ColumnLayout {
