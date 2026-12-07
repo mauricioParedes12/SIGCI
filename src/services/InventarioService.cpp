@@ -1,6 +1,6 @@
 #include "services/InventarioService.hpp"
 #include "models/Producto.hpp"
-#include "models/MovimientoInventario.hpp"
+#include "patterns/MovimientoFactory.hpp"
 #include <memory>
 #include "models/Categoria.hpp"
 #include "models/Proveedor.hpp"
@@ -55,12 +55,66 @@ void InventarioService::guardarProveedor(int id, QString nombre, QString ruc, QS
 void InventarioService::registrarMovimiento(int id, const QString& tipo, int cantidad, QString observacion) {
     if (id <= 0) throw std::invalid_argument("Seleccione un producto.");
     observacion = noNulo(observacion.trimmed());
-    std::unique_ptr<MovimientoInventario> movimiento;
-    if (tipo == "ENTRADA") movimiento = std::make_unique<Entrada>(cantidad);
-    else if (tipo == "SALIDA") movimiento = std::make_unique<Salida>(cantidad);
+    std::unique_ptr<MovimientoFactory> factory;
+    if (tipo == "ENTRADA") factory = std::make_unique<EntradaFactory>();
+    else if (tipo == "SALIDA") factory = std::make_unique<SalidaFactory>();
     else if (tipo == "AJUSTE") {
         if (observacion.isEmpty()) throw std::invalid_argument("Justifique el ajuste de stock.");
-        movimiento = std::make_unique<Ajuste>(cantidad);
+        factory = std::make_unique<AjusteFactory>();
     } else throw std::invalid_argument("Tipo de movimiento invalido.");
+    const auto movimiento = factory->crear(cantidad);
     repo.registrarMovimiento(id,*movimiento,observacion);
+    emit stockCambiado(id); // Solo después de confirmar la transacción.
+}
+
+QVariantList InventarioService::alertas() const { return alertasDe(repo.productos()); }
+QVariantList InventarioService::alertasDe(const QVariantList& filas) {
+    QVariantList resultado;
+    for (const auto& fila : filas) {
+        auto p = fila.toMap();
+        const int stock = p.value("stock_actual").toInt();
+        const int minimo = p.value("stock_minimo").toInt();
+        if (p.value("activo").toBool() && stock <= minimo) {
+            // Regla simple: alcanzar mínimo + 1; no es un pronóstico.
+            p.insert("reposicion", qint64(minimo) + 1 - stock);
+            p.insert("reposicionPosible", minimo < std::numeric_limits<int>::max());
+            resultado.append(p);
+        }
+    }
+    return resultado;
+}
+
+int InventarioService::importar(const FuenteProductos& fuente, const QUrl& archivo) {
+    const auto filas=fuente.leer(archivo);
+    repo.transaccion([&]{
+        for(const auto& p:filas) guardarProducto(0,p.codigo,p.nombre,p.descripcion,p.precio,p.minimo,p.categoria,p.proveedor);
+    });
+    return int(filas.size());
+}
+#include <QSaveFile>
+#include <QStringList>
+namespace {
+QString campoCSV(QString s) {
+    // Neutraliza texto interpretable como fórmula al abrir el reporte en una hoja de cálculo.
+    const auto limpio=s.trimmed();
+    if(!limpio.isEmpty() && QStringLiteral("=+-@").contains(limpio.at(0)))s.prepend(QChar(0x27));
+    s.replace(QStringLiteral("\""),QStringLiteral("\"\""));
+    return QStringLiteral("\"")+s+QStringLiteral("\"");
+}
+}
+void InventarioService::exportar(const QUrl& archivo, bool historial) const {
+    exportarDatos(archivo,historial,historial?repo.movimientos():repo.productos());
+}
+void InventarioService::exportarDatos(const QUrl& archivo, bool historial, const QVariantList& filas) {
+    if(!archivo.isLocalFile())throw std::invalid_argument("Seleccione un archivo local.");
+    QSaveFile f(archivo.toLocalFile());
+    if(!f.open(QIODevice::WriteOnly))throw std::runtime_error(f.errorString().toStdString());
+    const QStringList columnas=historial ? QStringList{"id","codigo","nombre","tipo","cantidad","stock_anterior","stock_final","fecha","observacion"} : QStringList{"codigo","nombre","categoria","proveedor","precio_centimos","stock_actual","stock_minimo","activo"};
+    auto escribir=[&](const QString& linea){auto b=linea.toUtf8();if(f.write(b)!=b.size())throw std::runtime_error(f.errorString().toStdString());};
+    escribir(QString(QChar(0xfeff))+columnas.join(',')+"\r\n");
+    for(const auto& v:filas){
+        QStringList campos; auto p=v.toMap(); for(const auto& c:columnas)campos.append(campoCSV(p.value(c).toString()));
+        escribir(campos.join(',')+"\r\n");
+    }
+    if(!f.commit())throw std::runtime_error(f.errorString().toStdString());
 }

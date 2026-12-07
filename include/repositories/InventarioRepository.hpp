@@ -4,6 +4,7 @@
 #include <QVariantMap>
 #include <QString>
 #include <QtGlobal>
+#include <functional>
 
 class MovimientoInventario;
 
@@ -11,6 +12,7 @@ class InventarioRepository {
     QSqlDatabase db;
 public:
     explicit InventarioRepository(QSqlDatabase database);
+    void transaccion(const std::function<void()>& accion);
     QVariantList productos() const;
     QVariantList movimientos() const;
     void registrarMovimiento(int id, const MovimientoInventario& movimiento, const QString& observacion);

@@ -1,9 +1,31 @@
 #include "controllers/InventarioController.hpp"
 #include <exception>
 #include <utility>
+#include <QtConcurrent/QtConcurrentRun>
 
 InventarioController::InventarioController(InventarioService& servicio, QObject* parent)
-    : QObject(parent), service(servicio) {}
+    : QObject(parent), service(servicio) {
+    connect(&tareaExportacion, &QFutureWatcher<QString>::finished, this, [this]{
+        const auto error=tareaExportacion.result();
+        exportacionMs_=relojExportacion.elapsed(); exportando_=false;
+        setMensaje(error.isEmpty()?QStringLiteral("Reporte CSV guardado en %1 ms.").arg(exportacionMs_):error);
+        emit exportacionChanged();
+    });
+    // Observer: conexión administrada por QObject, sin punteros colgantes.
+    connect(&service, &InventarioService::stockCambiado, this, [this](int id) {
+        try {
+            aviso = QStringLiteral("Movimiento confirmado.");
+            for (const auto& v : service.alertas()) {
+                const auto p = v.toMap();
+                if (p.value("id").toInt() == id) {
+                    aviso = QStringLiteral("Stock crítico: ") + p.value("nombre").toString();
+                    break;
+                }
+            }
+        } catch (const std::exception&) { aviso = QStringLiteral("Movimiento confirmado; consulte las alertas."); }
+        emit avisoStockChanged();
+    });
+}
 void InventarioController::setMensaje(const QString& texto) {
     if (textoMensaje == texto) return;
     textoMensaje = texto; emit mensajeChanged();
@@ -12,6 +34,7 @@ void InventarioController::cargar() {
     auto filas = service.productos();
     auto cats = service.categorias(); auto provs = service.proveedores();
     auto historial = service.movimientos();
+    auto alertas = InventarioService::alertasDe(filas);
     QVariantList productosActivos;
     qint64 activos = 0, criticos = 0, unidades = 0;
     for (const auto& v : filas) {
@@ -28,6 +51,7 @@ void InventarioController::cargar() {
     listaMovimientos = std::move(historial); listaActivos = std::move(productosActivos);
     listaCategorias = std::move(cats); listaProveedores = std::move(provs);
     datosResumen = {{"activos",activos},{"criticos",criticos},{"unidades",unidades},{"proveedores",qint64(listaProveedores.size())}};
+    listaAlertas = std::move(alertas);
     modelo.actualizar(std::move(filas)); emit datosChanged();
 }
 bool InventarioController::operar(const std::function<void()>& accion) {
@@ -64,4 +88,30 @@ bool InventarioController::guardarProveedor(int id, const QString& nombre, const
 
 bool InventarioController::registrarMovimiento(int id, const QString& tipo, int cantidad, const QString& observacion) {
     return operar([&]{service.registrarMovimiento(id,tipo,cantidad,observacion);});
+}
+
+bool InventarioController::importarCSV(const QUrl& archivo) {
+    int n=0; CSVAdapter fuente;
+    const bool ok=operar([&]{n=service.importar(fuente,archivo);});
+    if(ok && mensaje().isEmpty())setMensaje(QStringLiteral("Importación completada: %1 productos.").arg(n));
+    return ok;
+}
+InventarioController::~InventarioController() {
+    // El worker no captura this ni una conexión SQL; esperar garantiza cierre ordenado.
+    tareaExportacion.waitForFinished();
+}
+bool InventarioController::exportarCSV(const QUrl& archivo, bool historial) {
+    if(exportando_)return false;
+    setMensaje({});
+    try {
+        relojExportacion.start();
+        const auto filas=historial?service.movimientos():service.productos();
+        exportando_=true;emit exportacionChanged();
+        tareaExportacion.setFuture(QtConcurrent::run([archivo,historial,filas]()->QString {
+            try {InventarioService::exportarDatos(archivo,historial,filas);return {};}
+            catch(const std::exception& e){return QString::fromUtf8(e.what());}
+            catch(...){return QStringLiteral("Error inesperado al exportar.");}
+        }));
+        return true;
+    }catch(const std::exception& e){exportando_=false;emit exportacionChanged();setMensaje(QString::fromUtf8(e.what()));return false;}
 }

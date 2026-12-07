@@ -81,8 +81,7 @@ QVariantList InventarioRepository::movimientos() const {
 }
 void InventarioRepository::registrarMovimiento(int id, const MovimientoInventario& movimiento,
     const QString& observacion) {
-    if (!db.transaction()) throw std::runtime_error(db.lastError().text().toStdString());
-    try {
+    transaccion([&]{
         QSqlQuery consulta(db);
         ejecutar(consulta, R"(SELECT codigo,nombre,descripcion,precio_centimos,stock_actual,
             stock_minimo,categoria_id,proveedor_id,activo FROM productos WHERE id=?)", {id});
@@ -105,9 +104,11 @@ void InventarioRepository::registrarMovimiento(int id, const MovimientoInventari
             VALUES(?,?,?,?,?,?))", {id,QString::fromUtf8(tipo.data(),qsizetype(tipo.size())),movimiento.cantidad(),anterior,final,observacion});
         verificarCambio(registro);
         registro.finish();
-        if (!db.commit()) throw std::runtime_error(db.lastError().text().toStdString());
-    } catch (...) {
-        db.rollback();
-        throw;
-    }
+    });
+}
+
+void InventarioRepository::transaccion(const std::function<void()>& accion) {
+    if (!db.transaction()) throw std::runtime_error(db.lastError().text().toStdString());
+    try { accion(); if (!db.commit()) throw std::runtime_error(db.lastError().text().toStdString()); }
+    catch (...) { db.rollback(); throw; }
 }
