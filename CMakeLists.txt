@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SIGCI VERSION 0.5.0 DESCRIPTION "Sistema de Gestion y Control de Inventarios" LANGUAGES CXX)
+project(SIGCI VERSION 0.6.0 DESCRIPTION "Sistema de Gestion y Control de Inventarios" LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -14,6 +14,7 @@ target_include_directories(sigci_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 add_library(sigci_inventario STATIC
     include/database/DatabaseManager.hpp src/database/DatabaseManager.cpp
     include/repositories/InventarioRepository.hpp src/repositories/InventarioRepository.cpp
+    include/patterns/CSVAdapter.hpp src/patterns/CSVAdapter.cpp
     include/services/InventarioService.hpp src/services/InventarioService.cpp
     include/models/ProductoTableModel.hpp src/models/ProductoTableModel.cpp
     include/controllers/InventarioController.hpp src/controllers/InventarioController.cpp)

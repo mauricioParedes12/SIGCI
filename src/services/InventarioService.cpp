@@ -80,3 +80,35 @@ QVariantList InventarioService::alertas() const {
     }
     return resultado;
 }
+
+int InventarioService::importar(const FuenteProductos& fuente, const QUrl& archivo) {
+    const auto filas=fuente.leer(archivo);
+    repo.transaccion([&]{
+        for(const auto& p:filas) guardarProducto(0,p.codigo,p.nombre,p.descripcion,p.precio,p.minimo,p.categoria,p.proveedor);
+    });
+    return int(filas.size());
+}
+#include <QSaveFile>
+#include <QStringList>
+namespace {
+QString campoCSV(QString s) {
+    // Neutraliza texto interpretable como fórmula al abrir el reporte en una hoja de cálculo.
+    const auto limpio=s.trimmed();
+    if(!limpio.isEmpty() && QStringLiteral("=+-@").contains(limpio.at(0)))s.prepend(QChar(0x27));
+    s.replace(QStringLiteral("\""),QStringLiteral("\"\""));
+    return QStringLiteral("\"")+s+QStringLiteral("\"");
+}
+}
+void InventarioService::exportar(const QUrl& archivo, bool historial) const {
+    if(!archivo.isLocalFile())throw std::invalid_argument("Seleccione un archivo local.");
+    QSaveFile f(archivo.toLocalFile());
+    if(!f.open(QIODevice::WriteOnly))throw std::runtime_error(f.errorString().toStdString());
+    const QStringList columnas=historial ? QStringList{"id","codigo","nombre","tipo","cantidad","stock_anterior","stock_final","fecha","observacion"} : QStringList{"codigo","nombre","categoria","proveedor","precio_centimos","stock_actual","stock_minimo","activo"};
+    auto escribir=[&](const QString& linea){auto b=linea.toUtf8();if(f.write(b)!=b.size())throw std::runtime_error(f.errorString().toStdString());};
+    escribir(QString(QChar(0xfeff))+columnas.join(',')+"\r\n");
+    for(const auto& v:historial?repo.movimientos():repo.productos()){
+        QStringList campos; auto p=v.toMap(); for(const auto& c:columnas)campos.append(campoCSV(p.value(c).toString()));
+        escribir(campos.join(',')+"\r\n");
+    }
+    if(!f.commit())throw std::runtime_error(f.errorString().toStdString());
+}

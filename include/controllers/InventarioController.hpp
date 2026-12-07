@@ -38,6 +38,8 @@ public:
     Q_INVOKABLE bool registrarMovimiento(int id, const QString& tipo, int cantidad, const QString& observacion);
     QVariantMap resumen() const { return datosResumen; }
     QString mensaje() const { return textoMensaje; }
+    Q_INVOKABLE bool importarCSV(const QUrl& archivo);
+    Q_INVOKABLE bool exportarCSV(const QUrl& archivo, bool historial);
     Q_INVOKABLE bool recargar();
     Q_INVOKABLE void limpiarMensaje() { setMensaje({}); }
     Q_INVOKABLE void buscar(const QString& texto) { modelo.buscar(texto); }

@@ -1,6 +1,7 @@
 #pragma once
 #include "repositories/InventarioRepository.hpp"
 #include <QObject>
+#include "patterns/CSVAdapter.hpp"
 
 class InventarioService : public QObject {
     Q_OBJECT
@@ -8,6 +9,8 @@ class InventarioService : public QObject {
 public:
     explicit InventarioService(InventarioRepository& repository) : repo(repository) {}
     QVariantList alertas() const;
+    int importar(const FuenteProductos& fuente, const QUrl& archivo);
+    void exportar(const QUrl& archivo, bool historial) const;
     static qint64 convertirPrecio(const QString& texto);
     static QString mostrarPrecio(qint64 centimos);
     QVariantList movimientos() const { return repo.movimientos(); }

@@ -111,3 +111,9 @@ void InventarioRepository::registrarMovimiento(int id, const MovimientoInventari
         throw;
     }
 }
+
+void InventarioRepository::transaccion(const std::function<void()>& accion) {
+    if (!db.transaction()) throw std::runtime_error(db.lastError().text().toStdString());
+    try { accion(); if (!db.commit()) throw std::runtime_error(db.lastError().text().toStdString()); }
+    catch (...) { db.rollback(); throw; }
+}

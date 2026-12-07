@@ -82,3 +82,15 @@ bool InventarioController::guardarProveedor(int id, const QString& nombre, const
 bool InventarioController::registrarMovimiento(int id, const QString& tipo, int cantidad, const QString& observacion) {
     return operar([&]{service.registrarMovimiento(id,tipo,cantidad,observacion);});
 }
+
+bool InventarioController::importarCSV(const QUrl& archivo) {
+    int n=0; CSVAdapter fuente;
+    const bool ok=operar([&]{n=service.importar(fuente,archivo);});
+    if(ok && mensaje().isEmpty())setMensaje(QStringLiteral("Importación completada: %1 productos.").arg(n));
+    return ok;
+}
+bool InventarioController::exportarCSV(const QUrl& archivo, bool historial) {
+    setMensaje({});
+    try {service.exportar(archivo,historial);setMensaje(QStringLiteral("Reporte CSV guardado."));return true;}
+    catch(const std::exception& e){setMensaje(QString::fromUtf8(e.what()));return false;}
+}

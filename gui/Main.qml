@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 
 ApplicationWindow {
     id: root
@@ -126,7 +127,7 @@ ApplicationWindow {
                 Subtitulo { text: "CONTROL DE INVENTARIO"; font.pixelSize: 10 }
                 Item { Layout.preferredHeight: 18 }
                 Repeater {
-                    model: ["Resumen", "Productos", "Categorías", "Proveedores", "Movimientos", "Alertas"]
+                    model: ["Resumen", "Productos", "Categorías", "Proveedores", "Movimientos", "Alertas", "Reportes"]
                     delegate: Basic.Button {
                         id: navButton
                         required property int index
@@ -145,7 +146,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Subtitulo { text: "SQLite · Almacenamiento local"; Layout.fillWidth: true }
-                Subtitulo { text: "v0.5.0 · Tecnología de Objetos"; Layout.fillWidth: true }
+                Subtitulo { text: "v0.6.0 · Tecnología de Objetos"; Layout.fillWidth: true }
             }
         }
         ColumnLayout {
@@ -314,6 +315,25 @@ ApplicationWindow {
                     }
                     Subtitulo { text: "Sugerencia: superar el mínimo en una unidad. No sustituye una política de compras."; Layout.fillWidth: true }
                 }
+                ColumnLayout {
+                    spacing: 14
+                    Titulo { text: "Reportes e importación" }
+                    Subtitulo { text: "Exporta el catálogo y los movimientos a CSV. Importa productos nuevos con stock cero."; Layout.fillWidth: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Tarjeta { nombre: "Productos activos"; valor: String(root.inventory.resumen.activos || 0); detalle: "Catálogo" }
+                        Tarjeta { nombre: "Movimientos"; valor: String(root.inventory.movimientos.length); detalle: "Historial" }
+                    }
+                    RowLayout {
+                        Button { text: "Exportar productos"; onClicked: { salidaCSV.historial = false; salidaCSV.open() } }
+                        Button { text: "Exportar movimientos"; onClicked: { salidaCSV.historial = true; salidaCSV.open() } }
+                        Button { text: "Importar productos"; highlighted: true; onClicked: entradaCSV.open() }
+                    }
+                    Subtitulo { text: "CSV de entrada (UTF-8, coma): codigo,nombre,descripcion,precio,stock_minimo,categoria_id,proveedor_id"; Layout.fillWidth: true }
+                    Subtitulo { text: "Categorías (ID: nombre): " + root.inventory.categorias.map(c => c.id + ": " + c.nombre).join(" · "); Layout.fillWidth: true }
+                    Subtitulo { text: "Proveedores (ID: nombre): " + root.inventory.proveedores.map(p => p.id + ": " + p.nombre).join(" · "); Layout.fillWidth: true }
+                    Item { Layout.fillHeight: true }
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -321,6 +341,16 @@ ApplicationWindow {
                 Button { text: "Actualizar"; onClicked: { root.limpiarSeleccion(); root.inventory.recargar() } }
             }
         }
+    }
+    Dialogs.FileDialog {
+        id: entradaCSV; title: "Importar productos"; nameFilters: ["CSV (*.csv)"]
+        onAccepted: { root.limpiarSeleccion(); root.inventory.importarCSV(selectedFile) }
+    }
+    Dialogs.FileDialog {
+        id: salidaCSV; title: "Guardar reporte CSV"; fileMode: Dialogs.FileDialog.SaveFile
+        property bool historial: false
+        nameFilters: ["CSV (*.csv)"]; defaultSuffix: "csv"
+        onAccepted: root.inventory.exportarCSV(selectedFile, historial)
     }
     Dialog {
         id: sinActivos; parent: Overlay.overlay; anchors.centerIn: parent

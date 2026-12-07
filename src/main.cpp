@@ -12,7 +12,7 @@
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("SIGCI");
-    app.setApplicationVersion("0.5.0");
+    app.setApplicationVersion("0.6.0");
     app.setOrganizationName("SIGCI");
     QQuickStyle::setStyle("Material");
     DatabaseManager databaseManager;
